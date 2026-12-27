@@ -1,28 +1,106 @@
-# Bird counter
+# Bird Counter
 
-Counts birds as they run across a line after vaccination.
-Forward is +1, coming back is -1. Design: `docs/superpowers/specs/`.
+Counts birds during vaccination, using a camera and a MacBook instead of counting
+by hand. An internal tool for our own farm.
 
-Stage 1 (now): count from a recorded video, to check accuracy against a hand count.
+Birds are vaccinated one by one (about 100 in 3 minutes), then thrown. They land
+and run away. The program follows each bird in the video and counts it when it
+runs across a line.
 
-## Recording
+## Status
 
-- Fix the phone on a stand, high, looking down. Do not move it while recording.
-- Birds must land before the line, then run across it.
+| Part | State |
+|---|---|
+| Count from a recorded video | Works in tests; **not yet tried on real birds** |
+| Accuracy check against a hand count | Waiting for a farm video |
+| Live video on the MacBook | Not built |
+| Phone camera app (Expo) | Not built |
+
+The accuracy target is within 1 bird per 100 of a careful hand count. Until that
+is measured, do not rely on the totals.
+
+## How it counts
+
+```
+vaccinating     landing area        | LINE |     far side
+    you     --> bird lands, runs    |  --> |  +1
+                                    |  <-- |  -1
+```
+
+| What the bird does | Count |
+|---|---|
+| Runs forward | 1 |
+| Runs forward, comes back | 0 |
+| Runs forward, comes back, goes forward again | 1 |
+| Stands on the line | No change |
+
+A YOLO model finds the birds and a tracker (ByteTrack) gives each one an ID while
+it is in view. A bird that leaves the picture may return with a new ID. The total
+is still right, as long as the camera sees each crossing.
+
+## Setup
+
+Needs a Mac and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/AFIF-ZILANI/bird-counter.git
+cd bird-counter/laptop
+uv sync
+```
+
+The first count needs internet to download the model (about 42 MB). After that it
+works offline.
+
+## Recording a video
+
+- Fix the phone on a stand, high up and looking down. Do not move it.
+- Birds must land **before** the line, then run across it. A bird first seen
+  beyond the line is not counted.
 - Use boards or netting so birds cannot go around the line.
-- Count the same birds carefully by hand.
+- Leave space after the line, so birds do not crowd on it.
+- To check accuracy, count the same birds carefully by hand.
 
 ## Counting
 
-    cd laptop
-    uv run count_video.py ../farm.mp4
+From the `laptop` folder:
 
-Click both ends of the line, then anywhere on the far side (where birds run to).
-It prints the total and saves `farm-counted.mp4` beside the video, showing every
-box, ID and the running total. To reuse the same line, add the printed `--line ...`.
+```bash
+uv run count_video.py ../farm.mp4
+```
 
-The first run needs internet once to download the model.
+1. The first frame opens. Click both ends of the line.
+2. Click anywhere on the far side, where the birds run to. Esc cancels.
+3. The total is printed, and `farm-counted.mp4` is saved beside the video. It
+   shows each bird's box and ID, the line and the running total.
+
+| Option | Use |
+|---|---|
+| `--line X1 Y1 X2 Y2 FARX FARY` | Reuse a line; each run prints its own |
+| `--model yolo26n.pt` | Another model. `n` is faster, the default `yolo26m.pt` is larger |
+| `--margin 0.02` | How far past the line a bird must go to count, as a fraction of the picture |
+
+Videos and model files are not stored in Git, because they are large.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `laptop/counting.py` | The counting rule |
+| `laptop/count_video.py` | Finds and follows birds in a video, and draws the result |
+| `laptop/test_*.py` | Tests |
+| `docs/superpowers/specs/` | Design and the reasons behind it |
+| `docs/superpowers/plans/` | Build plans |
 
 ## Tests
 
-    cd laptop && uv run pytest
+```bash
+cd laptop
+uv run pytest
+```
+
+## Next steps
+
+1. Measure accuracy on a farm video. Train the model on our birds if it misses any.
+2. Count from live video, with a page showing the picture and total.
+3. Phone app that streams the camera over the farm Wi-Fi and shows the count.
+4. Full trial on the farm, with a hand count alongside.
