@@ -1,0 +1,10 @@
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+# farm videos and model files are large; keep them out of git
+*.mp4
+*.mov
+*.MOV
+*.MP4
+*.pt
