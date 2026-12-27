@@ -1,4 +1,4 @@
-# Bird Counter
+# Bird Counter Server
 
 Counts birds during vaccination, using a camera and a MacBook instead of counting
 by hand. An internal tool for our own farm.
@@ -42,8 +42,8 @@ is still right, as long as the camera sees each crossing.
 Needs a Mac and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/AFIF-ZILANI/bird-counter.git
-cd bird-counter/laptop
+git clone https://github.com/AFIF-ZILANI/bird-counter-server.git
+cd bird-counter-server/laptop
 uv sync
 ```
 
