@@ -32,10 +32,10 @@
 
 **Produces:** `LineCounter(a, b, far, margin)`, points as `(x, y)` pixels, `far` any point on the far side; `.update(positions: dict[int, tuple[float, float]]) -> int` returns the net total; `.forward`, `.backward`, `.total`.
 
-- [ ] Write failing tests: forward = 1; forward, back = 0; forward, back, forward = 1; jitter inside margin = 0; two birds in one frame = 2; first seen beyond = 0; gap in tracking = 1; slanted line = 1; zero-length line raises `ValueError`; `far` on the line raises `ValueError`.
-- [ ] Run `uv run pytest`, expect failure on import.
-- [ ] Implement using signed distance from the line, remembering each ID's last cleared side.
-- [ ] Run `uv run pytest`, expect all pass. Commit.
+- [x] Write failing tests: forward = 1; forward, back = 0; forward, back, forward = 1; jitter inside margin = 0; two birds in one frame = 2; first seen beyond = 0; gap in tracking = 1; slanted line = 1; zero-length line raises `ValueError`; `far` on the line raises `ValueError`.
+- [x] Run `uv run pytest`, expect failure on import.
+- [x] Implement using signed distance from the line, remembering each ID's last cleared side.
+- [x] Run `uv run pytest`, expect all pass. Commit.
 
 ### Task 2: Count a video file
 
@@ -43,9 +43,9 @@
 
 **Consumes:** `LineCounter`. **Produces:** `count_video(video, line, out, model, class_id=14) -> LineCounter`; `line` is six fractions of the picture size: `x1, y1, x2, y2, far_x, far_y`. COCO class 14 is "bird".
 
-- [ ] Write failing tests: a missing file raises `ValueError`; a generated video of a real photo cutout moving forward, back, forward gives total 1 (forward 2, backward 1) with the real model and tracker.
-- [ ] Implement. Without `--line`, show the first frame and take three clicks (two line ends, then the far side), and print the matching `--line` value for reruns.
-- [ ] Run `uv run pytest`, expect all pass. Inspect a frame of the output video. Commit.
+- [x] Write failing tests: a missing file raises `ValueError`; a generated video of a real photo cutout moving forward, back, forward gives total 1 (forward 2, backward 1) with the real model and tracker.
+- [x] Implement. Without `--line`, show the first frame and take three clicks (two line ends, then the far side), and print the matching `--line` value for reruns.
+- [x] Run `uv run pytest`, expect all pass. Inspect a frame of the output video. Commit.
 
 ### Task 3: Farm video (needs the owner's recording)
 

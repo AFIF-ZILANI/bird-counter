@@ -1,0 +1,13 @@
+[project]
+name = "bird-counter"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "lap>=0.5.14",
+    "ultralytics>=8.4.262",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
