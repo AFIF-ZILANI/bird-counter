@@ -8,3 +8,8 @@ __pycache__/
 *.MOV
 *.MP4
 *.pt
+
+# live counting: saved sessions and this laptop's own settings
+sessions/
+.pair-code
+.line.json

@@ -24,33 +24,56 @@ def open_video(path):
     return cap, frame
 
 
+class BirdFinder:
+    """The model and its tracker: a frame in, {bird ID: centre} out."""
+
+    def __init__(self, model="yolo26m.pt", class_id=BIRD):
+        self._yolo = YOLO(model)
+        self._class_id = class_id
+        self._device = "mps" if torch.backends.mps.is_available() else "cpu"
+
+    def find(self, frame):
+        result = self._yolo.track(frame, persist=True, tracker="bytetrack.yaml",
+                                  classes=[self._class_id], device=self._device, verbose=False)[0]
+        boxes = result.boxes
+        ids = [] if boxes.id is None else boxes.id.int().tolist()
+        return {i: (x, y) for i, (x, y, _, _) in zip(ids, boxes.xywh.tolist())}, result
+
+
+def line_points(line, w, h):
+    """Fractions of the picture to pixels: line start, line end, a far-side point."""
+    return [(line[i] * w, line[i + 1] * h) for i in (0, 2, 4)]
+
+
+def draw(result, line, counter):
+    picture = result.plot()
+    h, w = picture.shape[:2]
+    if line:
+        a, b, _ = line_points(line, w, h)
+        cv2.line(picture, tuple(map(int, a)), tuple(map(int, b)), (0, 0, 255), 3)
+    if counter:
+        text = f"{counter.total}  (+{counter.forward} -{counter.backward})"
+        cv2.putText(picture, text, (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 0, 0), 10)
+        cv2.putText(picture, text, (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 2, (255, 255, 255), 4)
+    return picture
+
+
 def count_video(video, line, out, model="yolo26m.pt", class_id=BIRD, margin=0.02):
     """line: x1, y1, x2, y2, far_x, far_y as fractions of the picture size."""
     cap, frame = open_video(video)
     h, w = frame.shape[:2]
-    a, b, far = [(line[i] * w, line[i + 1] * h) for i in (0, 2, 4)]
-    counter = LineCounter(a, b, far, margin * max(w, h))
+    counter = LineCounter(*line_points(line, w, h), margin * max(w, h))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
     writer = cv2.VideoWriter(str(out), cv2.VideoWriter_fourcc(*"avc1"), fps, (w, h))
     if not writer.isOpened():
         raise ValueError(f"Cannot write video: {out}")
-    yolo = YOLO(model)
-    device = "mps" if torch.backends.mps.is_available() else "cpu"
+    finder = BirdFinder(model, class_id)
     try:
         ok = True
         while ok:
-            result = yolo.track(frame, persist=True, tracker="bytetrack.yaml",
-                                classes=[class_id], device=device, verbose=False)[0]
-            boxes = result.boxes
-            if boxes.id is not None:
-                ids = boxes.id.int().tolist()
-                counter.update({i: (x, y) for i, (x, y, _, _) in zip(ids, boxes.xywh.tolist())})
-            picture = result.plot()
-            cv2.line(picture, tuple(map(int, a)), tuple(map(int, b)), (0, 0, 255), 3)
-            text = f"{counter.total}  (+{counter.forward} -{counter.backward})"
-            cv2.putText(picture, text, (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 2, (0, 0, 0), 10)
-            cv2.putText(picture, text, (20, 60), cv2.FONT_HERSHEY_SIMPLEX, 2, (255, 255, 255), 4)
-            writer.write(picture)
+            positions, result = finder.find(frame)
+            counter.update(positions)
+            writer.write(draw(result, line, counter))
             ok, frame = cap.read()
     finally:
         cap.release()

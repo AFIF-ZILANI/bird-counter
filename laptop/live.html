@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Bird counter</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#d5d9d3, #3a403b); --warn: light-dark(#a32014, #ff9c8f); }
+  body { font: 17px/1.5 system-ui; margin: 0; padding: 20px; display: flex; gap: 28px; align-items: flex-start;
+         background: light-dark(#fafbf9, #151816); }
+  #stage { position: relative; flex: 0 1 auto; line-height: 0; }
+  #video { max-width: 68vw; max-height: calc(100vh - 40px); border-radius: 6px; }
+  #marks { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  aside { flex: 1; min-width: 270px; max-width: 440px; }
+  #total { font-size: 128px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; margin: 8px 0; }
+  h1 { font-size: 21px; margin: 0; }
+  p { margin: 8px 0; }
+  #warn { color: var(--warn); font-weight: 600; }
+  button { font: inherit; padding: 9px 16px; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; }
+  #qr svg { max-width: 100%; height: auto; border-radius: 6px; }
+  code { font-size: 19px; user-select: all; }
+  [hidden] { display: none !important; }
+</style>
+<div id="stage" hidden><img id="video" alt="Live picture from the phone"><svg id="marks" hidden></svg></div>
+<aside>
+  <h1 id="status" role="status">Starting…</h1>
+  <div id="count" hidden><div id="total">0</div><p id="split"></p></div>
+  <p id="warn" role="alert" hidden>Not reliable: the picture stopped for a moment, so birds may have been missed.</p>
+  <div id="pair" hidden>
+    <p>In ZFarm Executor, open <b>Count birds</b> and scan this code. Phone and laptop must be on the same Wi-Fi.</p>
+    <div id="qr"></div><p>Or type: <code id="address"></code></p>
+  </div>
+  <button id="draw" hidden>Draw the line</button>
+  <p id="hint" role="status"></p>
+</aside>
+<script>
+const $ = id => document.getElementById(id);
+let points = null, shown = null, last = {};
+
+async function refresh() {
+  try {
+    const s = last = await (await fetch('/state')).json();
+    $('status').textContent = !s.connected ? 'Waiting for the phone' : s.counting ? 'Counting'
+      : s.line ? 'Ready. Start on the phone' : 'Draw the line first';
+    if (s.connected && $('stage').hidden) $('video').src = '/video?' + Date.now();
+    if (!s.connected) { $('video').removeAttribute('src'); cancel(); }
+    $('stage').hidden = !s.connected;
+    $('pair').hidden = s.connected;
+    $('draw').hidden = !s.connected || s.counting;
+    $('draw').textContent = points ? 'Cancel' : s.line ? 'Move the line' : 'Draw the line';
+    if (s.counting) cancel();
+    $('count').hidden = !s.counting && !s.total && !s.forward;
+    $('total').textContent = s.total;
+    $('split').textContent = `${s.forward} ran across, ${s.back} came back`;
+    $('warn').hidden = s.reliable;
+    $('address').textContent = s.address ?? 'no Wi-Fi found';
+    if (s.address !== shown) {
+      shown = s.address;
+      $('qr').innerHTML = s.address ? await (await fetch('/qr')).text() : '';
+    }
+  } catch { $('status').textContent = 'The counting program is not running'; }
+}
+function cancel() { points = null; $('marks').toggleAttribute('hidden', true); $('marks').replaceChildren(); $('hint').textContent = ''; }
+const HINTS = ['Click one end of the line.', 'Click the other end.', 'Click the side the birds run TO.'];
+
+$('draw').onclick = () => {
+  if (points) return cancel();
+  points = []; $('marks').toggleAttribute('hidden', false); $('hint').textContent = HINTS[0];
+};
+$('marks').onclick = async e => {
+  const r = $('marks').getBoundingClientRect();
+  points.push((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  const make = (tag, set) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const k in set) el.setAttribute(k, set[k]);
+    $('marks').append(el);
+  };
+  const pc = v => v * 100 + '%';
+  make('circle', { cx: pc(points.at(-2)), cy: pc(points.at(-1)), r: 7, fill: 'red' });
+  if (points.length === 4) make('line', { x1: pc(points[0]), y1: pc(points[1]), x2: pc(points[2]), y2: pc(points[3]), stroke: 'red', 'stroke-width': 3 });
+  $('hint').textContent = HINTS[points.length / 2] ?? '';
+  if (points.length < 6) return;
+  const line = points; cancel();
+  const res = await fetch('/line', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(line) });
+  if (!res.ok) $('hint').textContent = await res.text();
+};
+refresh(); setInterval(refresh, 500);
+</script>
+</html>
