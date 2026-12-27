@@ -104,3 +104,11 @@ uv run pytest
 2. Count from live video, with a page showing the picture and total.
 3. Phone app that streams the camera over the farm Wi-Fi and shows the count.
 4. Full trial on the farm, with a hand count alongside.
+
+## License
+
+This project's code is licensed under [Apache 2.0](LICENSE).
+
+It uses [Ultralytics YOLO](https://github.com/ultralytics/ultralytics), which has
+its own license, AGPL-3.0. Its code and models are not included here, but its
+terms apply if you share the combined program or offer it as a network service.
